@@ -1,0 +1,142 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+header,
+footer,
+.keys {
+  background: var(--panel);
+  padding: 14px 3vw;
+  font-size: 0.9rem;
+}
+header {
+  border-bottom: 1px solid var(--line);
+}
+strong {
+  font-size: 1.1rem;
+  letter-spacing: -0.03em;
+}
+footer,
+.keys {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.pill,
+kbd {
+  border: 1px solid var(--line);
+  padding: 0.2rem 0.55rem;
+  border-radius: 22px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+main {
+  display: flex;
+  flex: 1;
+}
+section,
+main > p {
+  margin: auto;
+  padding: 2rem;
+  width: min(820px, 100%);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+small,
+.card span {
+  font-weight: 600;
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+h1 {
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  letter-spacing: -0.04em;
+  font-weight: 600;
+  margin: 0.4rem 0 1rem;
+}
+h2 {
+  font-size: 1.18rem;
+  font-weight: 600;
+}
+p {
+  color: var(--muted);
+  margin: 0.4rem 0;
+  font-weight: 400;
+}
+.card,
+.box {
+  padding: 1.8rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.card {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+}
+.card:hover {
+  border-color: var(--accent);
+}
+.card svg {
+  width: 34px;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  fill: none;
+  margin-bottom: 1.5rem;
+}
+.card p {
+  margin-bottom: 2rem;
+}
+.card span {
+  margin-top: auto;
+}
+aside {
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  width: clamp(190px, 24vw, 300px);
+  padding: 1rem;
+}
+aside p {
+  padding: 0 0.85rem;
+}
+aside.closed {
+  width: auto;
+  padding: 0.6rem;
+}
+kbd {
+  border-radius: 5px;
+}
+.box {
+  margin: 1.5rem auto;
+}
+.row {
+  border-top: 1px solid var(--line);
+  padding: 1rem 0;
+}
+[role='alert'] {
+  text-align: center;
+}
+@media (max-width: 850px) {
+  header {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  nav {
+    order: 4;
+    width: 100%;
+    justify-content: center;
+  }
+  section {
+    padding: 1.25rem;
+  }
+  nav button {
+    padding: 0.5rem;
+  }
+  .card {
+    padding: 1.2rem;
+  }
+}

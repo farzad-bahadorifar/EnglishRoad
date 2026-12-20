@@ -1,0 +1,181 @@
+use rusqlite::{Connection, OptionalExtension, Result, TransactionBehavior};
+use serde_json::{json, Value};
+
+const MIGRATIONS: &[&str] = &[include_str!("../migrations/001.sql")];
+
+pub fn migrate(db: &mut Connection) -> Result<()> {
+    db.execute_batch("PRAGMA foreign_keys=ON;")?;
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    tx.execute_batch("CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)")?;
+    let versions = tx
+        .prepare("SELECT version FROM schema_migrations ORDER BY version")?
+        .query_map([], |r| r.get::<_, i64>(0))?
+        .collect::<Result<Vec<_>>>()?;
+    if versions.len() > MIGRATIONS.len() || !versions.iter().copied().eq(1..=versions.len() as i64)
+    {
+        return Err(rusqlite::Error::InvalidQuery);
+    }
+    for (index, sql) in MIGRATIONS.iter().enumerate().skip(versions.len()) {
+        tx.execute_batch(sql)?;
+        tx.execute(
+            "INSERT INTO schema_migrations VALUES(?,CURRENT_TIMESTAMP)",
+            [index as i64 + 1],
+        )?;
+    }
+    tx.commit()
+}
+
+pub fn state(db: &Connection) -> Result<Value> {
+    let mut data = db.query_row(
+        "SELECT last_tab,last_source_id,last_segment_index,
+ CASE WHEN last_practice_date=date('now','localtime') THEN today_practiced_sec ELSE 0 END,
+ settings_json, EXISTS(SELECT 1 FROM audio_sources), EXISTS(SELECT 1 FROM voice_sessions),
+ (SELECT count(*) FROM anki_queue WHERE sync_status='pending'),last_practice_date
+ FROM app_state WHERE id=1",
+        [],
+        |r| {
+            Ok(json!({
+            "lastTab":r.get::<_,Option<String>>(0)?,
+            "lastSourceId":r.get::<_,Option<i64>>(1)?,
+            "lastSegmentIndex":r.get::<_,Option<i64>>(2)?,
+            "todaySeconds":r.get::<_,i64>(3)?,
+            "settingsJson":r.get::<_,String>(4)?,
+            "hasSources":r.get::<_,bool>(5)?,
+            "hasSessions":r.get::<_,bool>(6)?,
+            "pending":r.get::<_,i64>(7)?,
+            "lastPracticeDate":r.get::<_,Option<String>>(8)?
+            }))
+        },
+    )?;
+    let mut sources = db.prepare("SELECT id,title FROM audio_sources ORDER BY title,id")?;
+    data["sources"] = Value::Array(
+        sources
+            .query_map([], |r| {
+                Ok(json!({"id":r.get::<_,i64>(0)?,"title":r.get::<_,String>(1)?}))
+            })?
+            .collect::<Result<_>>()?,
+    );
+    data["segment"]=db.query_row("SELECT s.title,g.seq_index,g.transcript FROM audio_sources s
+ JOIN app_state a ON s.id=coalesce(a.last_source_id,(SELECT min(id) FROM audio_sources))
+ LEFT JOIN audio_segments g ON g.source_id=s.id AND g.seq_index=coalesce(a.last_segment_index,0)",[],|r| Ok(json!({
+ "title":r.get::<_,String>(0)?,"index":r.get::<_,Option<i64>>(1)?,"text":r.get::<_,Option<String>>(2)?
+ }))).optional()?.unwrap_or(Value::Null);
+    let mut queue =
+        db.prepare("SELECT id,origin FROM anki_queue WHERE sync_status='pending' ORDER BY id")?;
+    data["cards"] = Value::Array(
+        queue
+            .query_map([], |r| {
+                Ok(json!({"id":r.get::<_,i64>(0)?,"origin":r.get::<_,String>(1)?}))
+            })?
+            .collect::<Result<_>>()?,
+    );
+    Ok(data)
+}
+
+#[derive(serde::Deserialize, Default)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Patch {
+    last_tab: Option<String>,
+    last_source_id: Option<i64>,
+    last_segment_index: Option<i64>,
+    settings_json: Option<String>,
+}
+
+pub fn update(db: &Connection, p: Patch) -> Result<()> {
+    if db.execute("UPDATE app_state SET last_tab=coalesce(?1,last_tab),
+ last_segment_index=coalesce(?3,CASE WHEN ?2 IS NOT NULL AND ?2 IS NOT last_source_id THEN 0 ELSE last_segment_index END),
+ last_source_id=coalesce(?2,last_source_id),settings_json=coalesce(?4,settings_json)
+ WHERE id=1 AND (?2 IS NULL OR EXISTS(SELECT 1 FROM audio_sources WHERE id=?2))",
+ rusqlite::params![p.last_tab,p.last_source_id,p.last_segment_index,p.settings_json])?!=1{return Err(rusqlite::Error::QueryReturnedNoRows)}
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn fresh() -> Connection {
+        let mut c = Connection::open_in_memory().unwrap();
+        migrate(&mut c).unwrap();
+        c
+    }
+    #[test]
+    fn creates_six_tables() {
+        let c = fresh();
+        for table in [
+            "schema_migrations",
+            "app_state",
+            "audio_sources",
+            "audio_segments",
+            "anki_queue",
+            "voice_sessions",
+        ] {
+            c.prepare(&format!("SELECT * FROM {table}")).unwrap();
+        }
+        assert_eq!(state(&c).unwrap()["hasSessions"], false);
+    }
+    #[test]
+    fn replay_preserves_resume() {
+        let mut c = fresh();
+        c.execute_batch("INSERT INTO audio_sources(folder_path,file_path,title,indexed_at) VALUES('sample','sample.wav','Sample',CURRENT_TIMESTAMP);
+ INSERT INTO audio_segments(source_id,seq_index,start_ms,end_ms,transcript,created_at) VALUES(1,3,200,500,'Hello',CURRENT_TIMESTAMP)").unwrap();
+        update(
+            &c,
+            Patch {
+                last_source_id: Some(1),
+                last_segment_index: Some(3),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        update(
+            &c,
+            Patch {
+                last_tab: Some("shadowing".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        migrate(&mut c).unwrap();
+        assert_eq!(state(&c).unwrap()["segment"]["text"], "Hello");
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM schema_migrations", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            MIGRATIONS.len() as i64
+        );
+        c.execute("DELETE FROM audio_sources", []).unwrap();
+        assert_eq!(
+            c.query_row("SELECT count(*) FROM audio_segments", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+    }
+    #[test]
+    fn rejects_orphans() {
+        assert!(fresh().execute("INSERT INTO audio_segments(source_id,seq_index,start_ms,end_ms,created_at) VALUES(4,0,0,1,CURRENT_TIMESTAMP)",[]).is_err());
+    }
+    #[test]
+    fn singleton() {
+        let c = fresh();
+        for id in [1, 2] {
+            assert!(c
+                .execute("INSERT INTO app_state(id) VALUES(?)", [id])
+                .is_err());
+        }
+    }
+    #[test]
+    fn rejects_future_schema() {
+        let mut c = fresh();
+        c.execute(
+            "INSERT INTO schema_migrations VALUES(99,CURRENT_TIMESTAMP)",
+            [],
+        )
+        .unwrap();
+        assert!(migrate(&mut c).is_err());
+    }
+    #[test]
+    fn requires_audio_front() {
+        assert!(fresh().execute("INSERT INTO anki_queue(origin,card_type,front_text,created_at) VALUES('shadowing','audio','Answer',CURRENT_TIMESTAMP)",[]).is_err());
+    }
+}

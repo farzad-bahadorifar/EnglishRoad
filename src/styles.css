@@ -1,0 +1,30 @@
+@import 'tailwindcss' source('./');
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f6f8f8, #131819);
+  --panel: light-dark(white, #1d2325);
+  --muted: light-dark(#546366, #afbec0);
+  --line: light-dark(#dae2e3, #344044);
+  --accent: light-dark(#13685b, #88decb);
+  --soft: light-dark(#e4f3ef, #213e38);
+  color: light-dark(#19272b, #edf5f5);
+  background: var(--bg);
+  font:
+    16px/1.5 'Segoe UI',
+    sans-serif;
+}
+button {
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 0.55rem 0.85rem;
+  font-weight: 550;
+}
+button:hover,
+button[aria-current] {
+  background: var(--soft);
+  color: var(--accent);
+}
+button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}

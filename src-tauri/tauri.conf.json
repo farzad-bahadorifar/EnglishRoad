@@ -1,0 +1,31 @@
+{
+  "productName": "EnglishRoad",
+  "version": "0.1.0-alpha.1",
+  "identifier": "app.englishroad.desktop",
+  "build": {
+    "beforeDevCommand": "npm start -- --host 127.0.0.1",
+    "devUrl": "http://127.0.0.1:4200",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist/english-road/browser"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "EnglishRoad",
+        "width": 1090,
+        "height": 740,
+        "minWidth": 620,
+        "minHeight": 500
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": [
+      "icons/icon.ico"
+    ]
+  }
+}

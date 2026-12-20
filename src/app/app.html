@@ -1,0 +1,171 @@
+<header class="flex items-center gap-5">
+  <strong class="flex items-center gap-2"
+    ><img width="28" height="28" src="favicon.ico" alt="" />EnglishRoad</strong
+  >
+  <nav class="flex gap-1" aria-label="Practice">
+    @for (tab of tabs; track tab[0]) {
+      <button [attr.aria-current]="view() === tab[0] ? 'page' : null" (click)="open(tab[0])">
+        {{ tab[1] }}
+        @if (tab[0] === 'anki') {
+          ({{ data().pending }})
+        }
+      </button>
+    }
+  </nav>
+  <span class="pill ml-auto">Anki: Offline</span>
+  <button
+    aria-label="Settings"
+    title="Settings"
+    [attr.aria-current]="view() === 'settings' ? 'page' : null"
+    (click)="open('settings')"
+  >
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+    >
+      <path d="M4 6h16M4 12h16M4 18h16" />
+      <g fill="var(--panel)">
+        <circle cx="8" cy="6" r="2" />
+        <circle cx="16" cy="12" r="2" />
+        <circle cx="10" cy="18" r="2" />
+      </g>
+    </svg>
+  </button>
+</header>
+@if (warning()) {
+  <p role="alert">Your place could not be saved.</p>
+}
+<main>
+  @switch (view()) {
+    @case ('loading') {
+      <p>Opening practice…</p>
+    }
+    @case ('failed') {
+      <section>
+        <h1>Couldn’t open your practice</h1>
+        <button (click)="load()">Try again</button>
+      </section>
+    }
+    @case ('start') {
+      <section>
+        <small>Start</small>
+        <h1>How would you like to practice?</h1>
+        <div class="grid sm:grid-cols-2 gap-4 mt-7">
+          <button class="card" (click)="open('shadowing')">
+            <svg viewBox="0 0 32 32"><path d="M3 13v6m6-12v18m7-22v26m7-20v14m6-10v6" /></svg>
+            <h2>Shadowing</h2>
+            <p>Listen to one sentence at a time and repeat it aloud.</p>
+            <span>Open Shadowing →</span>
+          </button>
+          <button class="card" (click)="open('speak')">
+            <svg viewBox="0 0 32 32">
+              <rect x="11" y="3" width="10" height="17" rx="5" />
+              <path d="M6 15a10 10 0 0 0 20 0M16 25v5m-5 0h10" />
+            </svg>
+            <h2>Speak &amp; Fix</h2>
+            <p>Speak freely, then practice a more natural version.</p>
+            <span>Open Speak &amp; Fix →</span>
+          </button>
+        </div>
+      </section>
+    }
+    @case ('shadowing') {
+      <div class="studio flex flex-col grow">
+        <div class="flex grow">
+          <aside [class.closed]="!library()">
+            <button
+              [attr.aria-expanded]="library()"
+              aria-label="Toggle library"
+              (click)="library.set(!library())"
+            >
+              {{ library() ? '‹ Library' : '› Library' }}
+            </button>
+            @if (library()) {
+              @for (item of data().sources; track item.id) {
+                <button class="block break-all" (click)="open('shadowing', item.id)">
+                  {{ item.title }}
+                </button>
+              } @empty {
+                <p>No audio yet</p>
+              }
+            }
+          </aside>
+          <section class="text-center">
+            @if (data().segment; as sentence) {
+              <small>{{ sentence.title }}</small>
+              @if (sentence.index !== null) {
+                <h2>Sentence {{ sentence.index + 1 }}</h2>
+                <p>{{ sentence.text || 'No text for this sentence.' }}</p>
+              } @else {
+                <h2>No sentences yet</h2>
+              }
+              <p>Playback is planned.</p>
+            } @else {
+              <small>Shadowing</small>
+              <h1>Your library is empty</h1>
+              <p>MP3 and WAV folder import is coming next.</p>
+            }
+          </section>
+        </div>
+        <div class="keys flex flex-wrap justify-center gap-4">
+          <span>Planned shortcuts</span>
+          @for (key of keys; track key[0]) {
+            <span
+              ><kbd>{{ key[0] }}</kbd> {{ key[1] }}</span
+            >
+          }
+        </div>
+      </div>
+    }
+    @case ('speak') {
+      <section class="text-center">
+        <small>Speak &amp; Fix</small>
+        <h1>Speak for a minute or two</h1>
+        <div class="box">
+          <div class="text-4xl tabular-nums">00:00</div>
+          <p>Recording is planned.</p>
+        </div>
+        <p>Your local coach isn't set up yet. Speech review is planned for v0.2.</p>
+      </section>
+    }
+    @case ('anki') {
+      <section>
+        <h1>Anki</h1>
+        <div class="box">
+          <h2>Anki is offline</h2>
+          <p>AnkiConnect localhost:8765 · Connection planned</p>
+          <p>Export CSV + Audio · Planned</p>
+        </div>
+        <h2>Pending cards</h2>
+        @for (card of data().cards; track card.id) {
+          <p>
+            Card {{ card.id }} ·
+            {{ card.origin === 'shadowing' ? 'Listen & repeat' : 'Speak & Fix' }}
+          </p>
+        } @empty {
+          <p>No cards waiting to sync.</p>
+        }
+      </section>
+    }
+    @case ('settings') {
+      <section>
+        <h1>Settings</h1>
+        @for (group of groups; track group[0]) {
+          <div class="row">
+            <span class="pill float-right">{{ group[2] }}</span>
+            <h2>{{ group[0] }}</h2>
+            <p>{{ group[1] }}</p>
+          </div>
+        }
+      </section>
+    }
+  }
+</main>
+<footer class="flex justify-between">
+  <span>Today: {{ minutes }}m practiced</span
+  ><span>Anki Queue: {{ data().pending }} {{ data().pending === 1 ? 'card' : 'cards' }}</span>
+</footer>

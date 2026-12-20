@@ -1,0 +1,21 @@
+name: Windows checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup default stable
+      - run: npm ci
+      - run: npm test -- --watch=false
+      - run: npm run build
+      - run: cargo test --locked
+        working-directory: src-tauri
+      - run: cargo check --locked
+        working-directory: src-tauri
