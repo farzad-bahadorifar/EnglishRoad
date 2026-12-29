@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-alpha.3 (Windows x64 pre-release)
+
+- Portable now shows recovery instructions if the local Data folder cannot be created. Preserve your existing Data folder before moving or updating.
+- Added checks for version drift, MSI upgrade bounds, the Start shortcut, WebView2 prerequisites and package integrity. Verification no longer replaces checksums by default.
+- MSI version 0.0.103 has a new ProductCode and retains the existing UpgradeCode. The database remains at schema 4.
+- Both editions are unsigned. Clean installation, in-place upgrade, microphone quality and real Anki import still need user trials.
+
 ## 0.1.0-alpha.2 (internal candidate)
 
 - Added a per-user Windows x64 MSI and a portable ZIP with an independent Data folder.

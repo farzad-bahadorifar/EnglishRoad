@@ -63,11 +63,29 @@ fn portable_data(exe: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
     Ok(dir)
 }
 
+fn portable_startup_failed() -> ! {
+    #[cfg(windows)]
+    {
+        use windows::core::w;
+        use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+        // The webview may not exist yet. Both strings are static, null-terminated UTF-16.
+        unsafe {
+            let _ = MessageBoxW(
+                None,
+                w!("EnglishRoad Portable could not start. Extract the entire ZIP to a writable local folder. Keep your existing Data folder and back it up before moving it. If this continues, check WebView2 Runtime."),
+                w!("EnglishRoad Portable"),
+                MB_OK | MB_ICONERROR,
+            );
+        }
+    }
+    std::process::exit(1)
+}
+
 fn main() {
     let portable = if cfg!(feature = "portable") {
         match std::env::current_exe().and_then(|exe| portable_data(&exe)) {
             Ok(data) => Some(data),
-            Err(_) => std::process::exit(1),
+            Err(_) => portable_startup_failed(),
         }
     } else {
         None
@@ -149,12 +167,27 @@ fn main() {
         .run(tauri::generate_context!());
     if result.is_err() {
         log::error!("startup_failed");
+        if cfg!(feature = "portable") {
+            portable_startup_failed();
+        }
         std::process::exit(1)
     }
 }
 
 #[cfg(test)]
 mod profile_tests {
+    #[test]
+    fn blocked_data_path_preserves_existing_file() {
+        let root = std::env::temp_dir().join(format!("er-blocked-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let path = root.join("Data");
+        std::fs::write(&path, b"preserve").unwrap();
+        assert!(super::portable_data(&root.join("EnglishRoad.exe")).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"preserve");
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir(root).unwrap();
+    }
+
     #[test]
     fn portable_data_is_relative_to_the_executable() {
         let root = std::env::temp_dir().join(format!(

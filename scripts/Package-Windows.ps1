@@ -11,9 +11,9 @@ $portable = Join-Path $release 'EnglishRoad-Portable.exe'
 $version = (Get-Content "$root/package.json" -Raw | ConvertFrom-Json).version
 # MSI only compares three numeric fields. Give each new package a monotonic
 # upgrade version and a new ProductCode. Preserve the UpgradeCode in the WXS.
-if ($version -ne '0.1.0-alpha.2') {throw 'Allocate an MSI version and ProductCode for this release.'}
-$msiVersion = '0.0.102'
-$productCode = '544144A6-F830-4A38-91E8-32D914653D9F'
+if ($version -ne '0.1.0-alpha.3') {throw 'Allocate an MSI version and ProductCode for this release.'}
+$msiVersion = '0.0.103'
+$productCode = '872A5C12-10F6-41EC-9958-4CC766806FBB'
 & "$PSScriptRoot/Test-Release.ps1" -RequireSignature:$RequireSignedPayload
 if ((Get-FileHash $exe).Hash -eq (Get-FileHash $portable).Hash) {throw 'Portable and installed builds must differ.'}
 foreach ($binary in $exe,$portable) {
@@ -51,4 +51,4 @@ Copy-Item -LiteralPath "$root/packaging/windows/Portable.txt" -Destination "$fol
 [IO.Compression.ZipFile]::CreateFromDirectory($folder,"$stage/portable.zip",[IO.Compression.CompressionLevel]::Optimal,$true)
 Copy-Item -LiteralPath "$stage/setup.msi" -Destination $msi
 Copy-Item -LiteralPath "$stage/portable.zip" -Destination $zip
-& "$PSScriptRoot/Test-Packages.ps1"
+& "$PSScriptRoot/Test-Packages.ps1" -WriteChecksums

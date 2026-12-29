@@ -9,6 +9,12 @@ $package = Get-Content -LiteralPath (Join-Path $root 'package.json') -Raw | Conv
 $manifest = Get-Content -LiteralPath (Join-Path $root 'src-tauri/Cargo.toml') -Raw
 $cargoVersion = [regex]::Match($manifest, '(?m)^version\s*=\s*"([^"]+)"').Groups[1].Value
 $version = $config.version
+$npmLock = Get-Content "$root/package-lock.json" -Raw | ConvertFrom-Json -AsHashtable
+$cargoLock = Get-Content "$root/src-tauri/Cargo.lock" -Raw
+$locked = [regex]::Match($cargoLock, '(?m)^name = "englishroad"\r?\nversion = "([^"]+)"').Groups[1].Value
+if ($npmLock.version -cne $version -or $npmLock.packages[''].version -cne $version -or $locked -cne $version) {
+    throw 'Lockfile version mismatch.'
+}
 if (!$version -or $version -cne $package.version -or $cargoVersion -cne $version -or
     $exe.VersionInfo.ProductVersion -cne $version) {
     throw 'Version mismatch across Cargo, npm, Tauri or the Windows executable.'

@@ -2,7 +2,7 @@
 
 ## Decision
 
-Internal alpha. Version 0.1.0-alpha.2 is the first internal packaging candidate. The checkout contains unreleased changes. A local optimized executable is available for internal evaluation. There is no publication step in CI. The roadmap has ten product steps. Steps 1–3 are implemented locally. Step 4 is in progress. See [[Windows packaging]] for build steps and signing order. Steps 5–8 target v0.2 and steps 9–10 cover later improvements. The engineering scorecard tracks quality separately.
+Version 0.1.0-alpha.3 is an unsigned Windows x64 pre-release for voluntary testing. See [Home trial](Home%20trial.md). Stable distribution remains on hold. There is no publication step in CI. The roadmap has ten product steps. Steps 1–3 are implemented locally. Step 4 is in progress. See [[Windows packaging]] for build steps and signing order. Steps 5–8 target v0.2 and steps 9–10 cover later improvements. The engineering scorecard tracks quality separately.
 
 ## Evidence and open gates
 

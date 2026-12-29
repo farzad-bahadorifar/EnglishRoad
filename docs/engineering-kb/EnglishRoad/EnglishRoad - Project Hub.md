@@ -1,6 +1,6 @@
 # EnglishRoad - Project Hub
 
-Use the [phase prompts](prompts/README.md) to plan improvements. Begin the alpha 2 home trial with [step 04.01](prompts/04-release.md).
+Use the [phase prompts](prompts/README.md) to plan improvements. Begin the alpha 3 home trial with [step 04.01](prompts/04-release.md).
 
 ## Practice loop
 
@@ -62,3 +62,7 @@ Local alpha candidate 0.1.0-alpha.2. The per-user MSI and portable ZIP are separ
 The Angular suite passed 7 tests. Rust passed 23 tests in development and optimized portable configurations. Windows Installer administrative extraction, exact payload hashes, ZIP inventory, MSI scope, version and absence of custom actions were checked locally. A synthetic two-sentence episode in a portable folder containing Persian characters produced a saved position, two seconds of listening and one pending card. A clean ZIP launch showed an empty library. Restoring the closed test database to the extracted copy restored all three values.
 
 Windows reports NotSigned for the MSI and both executables. Strict verification correctly rejects the unsigned package. This is a local release candidate for testing only. See [[Windows packaging]] for the signing sequence, build inputs and remaining install tests. Neither actual product registration nor uninstallation has been exercised here.
+
+## Alpha 3 home trial
+
+[Checks 04.01 to 04.03](Windows%20packaging.md) support a private trial on a writable local drive. Clean installation and real playback remain pending. Alpha 3 includes portable startup guidance. Stable release remains on hold. Follow the [trial checklist](Home%20trial.md).

@@ -4,14 +4,16 @@
 
 Offline English practice for Windows. The current checkout adds local episode practice. Shadowing includes recording and comparison. Offline Anki export is available. Automatic AnkiConnect delivery and AI speech review remain planned.
 
-## Windows x64 alpha 2
+## Windows x64 alpha 3
+
+[Download the unsigned pre-release](https://github.com/farzad-bahadorifar/EnglishRoad/releases/tag/v0.1.0-alpha.3) · [Home trial checklist](docs/engineering-kb/EnglishRoad/Home%20trial.md)
 
 Choose one distribution. Both need Windows Media Foundation and [Microsoft Edge WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/). On a machine without WebView2, obtain the x64 Evergreen Standalone Installer from Microsoft before going offline. No developer tools or AI downloads are needed for practice.
 
 - **Installer**. Open the MSI under the intended user account. Launch EnglishRoad from Start. The app installs under LocalAppData/EnglishRoad. Practice data stays under LocalAppData/app.englishroad.desktop. Uninstall through Windows Installed apps. This MSI has no action to remove the practice profile.
 - **Portable**. Extract the entire ZIP into a private writable local folder and open EnglishRoad.exe. The window title includes Portable. Practice data, WebView2 profile and logs go under Data beside the executable. Do not run inside the ZIP, a network share or a linked folder. Avoid syncing used folders. Keep the original ZIP for transfer.
 
-These profiles are separate. Close the app before copying or backing up its data. Original audio is referenced by absolute path. Moving a profile does not relocate the source files. A clean archive carries no personal recordings. The internal alpha is unsigned. Use only a verified copy from an approved source and do not bypass Windows or company restrictions.
+These profiles are separate. Close the app before copying or backing up its data. Original audio is referenced by absolute path. Moving a profile does not relocate the source files. A clean archive carries no personal recordings. This pre-release is unsigned. Use only a verified copy from an approved source and do not bypass Windows or company restrictions.
 
 ## Practice an episode
 
