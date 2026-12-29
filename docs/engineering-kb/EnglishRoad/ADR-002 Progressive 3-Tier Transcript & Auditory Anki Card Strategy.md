@@ -4,7 +4,7 @@
 
 1. Match a sibling SRT or VTT by filename. Validate time ranges before indexing.
 2. When usable cues are absent, split on silence locally in Rust. Let learners practice with no text and optionally add a short note.
-3. In v0.2, offer one-click offline whisper.cpp enrichment. Update text in place while preserving segment identity, boundaries, notes and progress.
+3. In v0.2, offer one-click offline TinyASR or whisper.cpp enrichment. Update text in place while preserving segment identity, boundaries, notes and progress.
 
 ## Review
 
@@ -14,4 +14,4 @@ Queue a local clip with the prompt “Listen & repeat”. Keep the transcript an
 
 Silence can split a phrase incorrectly. Retain the original recording and store offsets separately. Before enabling editable segment notes, add durable note storage through an additive migration. The initial queue stores the note captured with a card.
 
-[[EnglishRoad - Project Hub]]
+[[ADR-004 Offline practice and delivery roadmap]] · [[EnglishRoad - Project Hub]]

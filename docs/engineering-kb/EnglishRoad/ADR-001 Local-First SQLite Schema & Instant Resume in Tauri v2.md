@@ -8,7 +8,7 @@ Store practice in an app-local SQLite database. Rust owns each migration and exp
 
 Enable foreign keys on connection open. Within an immediate transaction, verify a contiguous migration history, apply missing versions and record each version. Refuse unknown versions. Keep one app_state row with ID 1. Count only practice time recorded on the local calendar day.
 
-Show Start when both collections are empty. Otherwise restore the saved tab and resolve the source and zero-based sentence index. A tab change leaves both position fields intact. A new source starts at zero.
+Show Start when both collections are empty. Otherwise restore the saved tab and resolve the source and zero-based sentence index. A tab change leaves both position fields intact. A new source starts at zero. Migration 002 copies the current valid position into episode_positions. A trigger saves subsequent moves in the same statement as app_state. Returning to a known source restores its own index. Older builds refuse this newer schema.
 
 ## Consequences
 

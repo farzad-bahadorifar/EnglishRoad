@@ -19,3 +19,12 @@ jobs:
         working-directory: src-tauri
       - run: cargo check --locked
         working-directory: src-tauri
+      - name: Test optimized desktop code
+        run: cargo test --release --locked --features custom-protocol,portable
+        working-directory: src-tauri
+      - name: Build Windows executable with embedded frontend
+        run: cargo build --release --locked --features custom-protocol
+        working-directory: src-tauri
+      - name: Check release metadata without publishing
+        shell: pwsh
+        run: ./scripts/Test-Release.ps1

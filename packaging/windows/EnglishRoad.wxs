@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="$(var.ProductCode)" Name="EnglishRoad $(var.DisplayVersion)" Language="1033"
+           Version="$(var.MsiVersion)" Manufacturer="EnglishRoad contributors"
+           UpgradeCode="23214F71-E670-4935-A9BF-0BCE03B23170">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of EnglishRoad is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Condition Message="Install EnglishRoad for your Windows account only.">Installed OR NOT ALLUSERS</Condition>
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPPRODUCTICON" Value="EnglishRoadIcon" />
+    <Icon Id="EnglishRoadIcon" SourceFile="$(var.Icon)" />
+    <Property Id="WEBVIEWMACHINE">
+      <RegistrySearch Id="MachineRuntime" Root="HKLM" Win64="no" Type="raw"
+          Key="SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Name="pv" />
+    </Property>
+    <Property Id="WEBVIEWUSER">
+      <RegistrySearch Id="UserRuntime" Root="HKCU" Win64="no" Type="raw"
+          Key="SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Name="pv" />
+    </Property>
+    <Condition Message="Install Microsoft Edge WebView2 Evergreen Runtime (x64) first.">
+      Installed OR (WEBVIEWMACHINE AND WEBVIEWMACHINE &lt;&gt; "0.0.0.0") OR (WEBVIEWUSER AND WEBVIEWUSER &lt;&gt; "0.0.0.0")
+    </Condition>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+
+          <Directory Id="INSTALLDIR" Name="EnglishRoad">
+            <Component Id="DesktopApp" Guid="5BD729EA-97FA-4715-BF3B-34A17ADAC5BD" Win64="yes">
+              <File Id="EnglishRoadExe" Name="EnglishRoad.exe" Source="$(var.Exe)" />
+              <File Id="LicenseFile" Name="LICENSE.txt" Source="$(var.License)" />
+              <RegistryValue Root="HKCU" Key="Software\EnglishRoad\Desktop" Name="Version"
+                 Type="string" Value="$(var.DisplayVersion)" KeyPath="yes" />
+              <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLDIR" On="uninstall" />
+
+            </Component>
+          </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="Menu" Guid="F9BE2CFD-A8BD-4756-812B-E2C1AC961549" Win64="yes">
+          <Shortcut Id="StartShortcut" Name="EnglishRoad" Target="[INSTALLDIR]EnglishRoad.exe" WorkingDirectory="INSTALLDIR" Icon="EnglishRoadIcon"/>
+          <RegistryValue Root="HKCU" Key="Software\EnglishRoad\Desktop" Name="Shortcut" Type="integer" Value="1" KeyPath="yes"/>
+        </Component>
+      </Directory>
+    </Directory>
+    <Feature Id="Practice" Title="EnglishRoad" Level="1">
+      <ComponentRef Id="DesktopApp"/>
+      <ComponentRef Id="Menu"/>
+    </Feature>
+  </Product>
+</Wix>

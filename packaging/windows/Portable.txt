@@ -1,0 +1,16 @@
+EnglishRoad for Windows x64 | Portable edition
+
+Extract the entire ZIP into a private, writable local folder. Launch EnglishRoad.exe.
+Microsoft Edge WebView2 Evergreen Runtime and Windows Media Foundation are required.
+You do not need Node.js, Rust, a model or an account.
+
+Start with Shadowing > Open episode. Select an MP3 or WAV. Place an optional matching
+SRT or VTT beside it. Space replays, arrows navigate, R records and saves, C compares,
+T shows text and S queues an Anki card. Esc stops or cancels.
+
+Data holds your unencrypted practice database, recordings, cards, browser profile
+and logs. This profile is separate from the installed app. Close the app before
+backing up or updating. Keep Data when replacing the executable. Media source paths
+are absolute. Moving the app does not move the original episodes or reconnect paths.
+
+Never share a used portable folder. Transfer only the original clean ZIP.
