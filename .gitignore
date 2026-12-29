@@ -52,3 +52,14 @@ Thumbs.db
 *.mp3
 *.pem
 *.key
+
+# Signing material and private study exports
+*.pfx
+*.p12
+EnglishRoad-????????????/
+.EnglishRoad-????????????.partial/
+
+# Locally assembled Windows packages
+/releases/
+*.wixpdb
+*.wixobj

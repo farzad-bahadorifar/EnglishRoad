@@ -1,6 +1,6 @@
 {
   "productName": "EnglishRoad",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "identifier": "app.englishroad.desktop",
   "build": {
     "beforeDevCommand": "npm start -- --host 127.0.0.1",
@@ -11,6 +11,7 @@
   "app": {
     "windows": [
       {
+        "create": false,
         "title": "EnglishRoad",
         "width": 1090,
         "height": 740,

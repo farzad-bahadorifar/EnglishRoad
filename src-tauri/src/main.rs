@@ -1,5 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod cards;
 mod db;
+mod practice;
+mod recorder;
+mod subtitles;
 use rusqlite::Connection;
 use serde_json::{json, Value};
 use std::sync::Mutex;
@@ -41,11 +45,44 @@ fn get_db_health(store: State<'_, Store>) -> Result<Value, &'static str> {
     })
 }
 
+fn portable_data(exe: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+    let parent = exe
+        .parent()
+        .ok_or_else(|| std::io::Error::other("Missing application folder"))?;
+    practice::check_local(parent).map_err(std::io::Error::other)?;
+    let dir = parent.join("Data");
+    std::fs::create_dir_all(&dir)?;
+    for folder in [&dir, &dir.join("logs"), &dir.join("WebView2")] {
+        std::fs::create_dir_all(folder)?;
+        practice::check_local(folder).map_err(std::io::Error::other)?;
+    }
+    let file = dir.join("practice.sqlite3");
+    if file.try_exists()? {
+        practice::check_local(&file).map_err(std::io::Error::other)?;
+    }
+    Ok(dir)
+}
+
 fn main() {
-    let logger = tauri_plugin_log::Builder::new()
-        .targets([Target::new(TargetKind::LogDir {
+    let portable = if cfg!(feature = "portable") {
+        match std::env::current_exe().and_then(|exe| portable_data(&exe)) {
+            Ok(data) => Some(data),
+            Err(_) => std::process::exit(1),
+        }
+    } else {
+        None
+    };
+    let target = match &portable {
+        Some(dir) => TargetKind::Folder {
+            path: dir.join("logs"),
             file_name: Some("practice".into()),
-        })])
+        },
+        None => TargetKind::LogDir {
+            file_name: Some("practice".into()),
+        },
+    };
+    let logger = tauri_plugin_log::Builder::new()
+        .targets([Target::new(target)])
         .level(log::LevelFilter::Info)
         .filter(|m| m.target().starts_with("englishroad") || m.target().starts_with("webview"))
         .format(|out, message, record| {
@@ -62,17 +99,49 @@ fn main() {
         })
         .build();
     let result = tauri::Builder::default()
+        .manage(recorder::Recorder::default())
+        .manage(practice::Cache::default())
+        .on_window_event(|window, event| {
+            if matches!(
+                event,
+                tauri::WindowEvent::Focused(false) | tauri::WindowEvent::CloseRequested { .. }
+            ) {
+                window.state::<recorder::Recorder>().cancel_active();
+            }
+        })
         .plugin(logger)
-        .setup(|app| {
-            let path = app.path().app_local_data_dir()?;
+        .setup(move |app| {
+            let path = match &portable {
+                Some(dir) => dir.clone(),
+                None => app.path().app_local_data_dir()?,
+            };
             std::fs::create_dir_all(&path)?;
             let mut c = Connection::open(path.join("practice.sqlite3"))?;
             db::migrate(&mut c)?;
             app.manage(Mutex::new(c));
+            let mut window =
+                tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?;
+            if portable.is_some() {
+                window = window
+                    .title("EnglishRoad Portable")
+                    .data_directory(path.join("WebView2"));
+            }
+            window.build()?;
             log::info!("storage_ready");
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            cards::checkpoint,
+            cards::save_card,
+            cards::card_audio,
+            cards::mark_imported,
+            cards::export_cards,
+            recorder::record_take,
+            recorder::end_take,
+            recorder::my_audio,
+            recorder::delete_take,
+            practice::pick_episode,
+            practice::sentence_audio,
             get_app_state,
             update_app_state,
             get_db_health
@@ -81,5 +150,28 @@ fn main() {
     if result.is_err() {
         log::error!("startup_failed");
         std::process::exit(1)
+    }
+}
+
+#[cfg(test)]
+mod profile_tests {
+    #[test]
+    fn portable_data_is_relative_to_the_executable() {
+        let root = std::env::temp_dir().join(format!(
+            "er-portable-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir(&root).unwrap();
+        let data = super::portable_data(&root.join("EnglishRoad.exe")).unwrap();
+        assert_eq!(data, root.join("Data"));
+        assert!(data.join("logs").is_dir() && data.join("WebView2").is_dir());
+        std::fs::remove_dir(data.join("WebView2")).unwrap();
+        std::fs::remove_dir(data.join("logs")).unwrap();
+        std::fs::remove_dir(data).unwrap();
+        std::fs::remove_dir(root).unwrap();
     }
 }

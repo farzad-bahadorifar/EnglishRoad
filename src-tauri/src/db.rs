@@ -1,7 +1,12 @@
 use rusqlite::{Connection, OptionalExtension, Result, TransactionBehavior};
 use serde_json::{json, Value};
 
-const MIGRATIONS: &[&str] = &[include_str!("../migrations/001.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("../migrations/001.sql"),
+    include_str!("../migrations/002.sql"),
+    include_str!("../migrations/003.sql"),
+    include_str!("../migrations/004.sql"),
+];
 
 pub fn migrate(db: &mut Connection) -> Result<()> {
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
@@ -55,17 +60,26 @@ pub fn state(db: &Connection) -> Result<Value> {
             })?
             .collect::<Result<_>>()?,
     );
-    data["segment"]=db.query_row("SELECT s.title,g.seq_index,g.transcript FROM audio_sources s
+    data["segment"]=db.query_row("SELECT s.title,g.seq_index,g.transcript,s.id,g.start_ms,g.end_ms,s.transcript_source,(SELECT count(*) FROM audio_segments WHERE source_id=s.id),g.id,coalesce((SELECT length(pcm)/32 FROM shadow_takes WHERE segment_id=g.id),0),q.id,q.note,q.sync_status FROM audio_sources s
  JOIN app_state a ON s.id=coalesce(a.last_source_id,(SELECT min(id) FROM audio_sources))
- LEFT JOIN audio_segments g ON g.source_id=s.id AND g.seq_index=coalesce(a.last_segment_index,0)",[],|r| Ok(json!({
+ LEFT JOIN audio_segments g ON g.source_id=s.id AND g.seq_index=coalesce(a.last_segment_index,0) LEFT JOIN anki_queue q ON q.segment_id=g.id",[],|r| Ok(json!({
+  "source":r.get::<_,i64>(3)?, "start":r.get::<_,Option<i64>>(4)?, "end":r.get::<_,Option<i64>>(5)?,
+ "cardId":r.get::<_,Option<i64>>(10)?, "note":r.get::<_,Option<String>>(11)?, "status":r.get::<_,Option<String>>(12)?, "id":r.get::<_,Option<i64>>(8)?, "takeMs":r.get::<_,i64>(9)?, "format":r.get::<_,String>(6)?, "total":r.get::<_,i64>(7)?,
  "title":r.get::<_,String>(0)?,"index":r.get::<_,Option<i64>>(1)?,"text":r.get::<_,Option<String>>(2)?
  }))).optional()?.unwrap_or(Value::Null);
-    let mut queue =
-        db.prepare("SELECT id,origin FROM anki_queue WHERE sync_status='pending' ORDER BY id")?;
+    let mut queue=db.prepare("SELECT q.id,q.origin,q.back_text,q.note,q.sync_status,s.title,g.seq_index,q.native_pcm IS NOT NULL
+      FROM anki_queue q LEFT JOIN audio_segments g ON g.id=q.segment_id
+      LEFT JOIN audio_sources s ON s.id=g.source_id WHERE q.sync_status IN ('pending','imported')
+      ORDER BY q.id DESC")?;
     data["cards"] = Value::Array(
         queue
             .query_map([], |r| {
-                Ok(json!({"id":r.get::<_,i64>(0)?,"origin":r.get::<_,String>(1)?}))
+                Ok(json!({
+                    "id":r.get::<_,i64>(0)?,"origin":r.get::<_,String>(1)?,
+                    "text":r.get::<_,Option<String>>(2)?,"note":r.get::<_,Option<String>>(3)?,
+                    "status":r.get::<_,String>(4)?,"title":r.get::<_,Option<String>>(5)?,
+                    "index":r.get::<_,Option<i64>>(6)?,"audio":r.get::<_,bool>(7)?
+                }))
             })?
             .collect::<Result<_>>()?,
     );
@@ -83,9 +97,9 @@ pub struct Patch {
 
 pub fn update(db: &Connection, p: Patch) -> Result<()> {
     if db.execute("UPDATE app_state SET last_tab=coalesce(?1,last_tab),
- last_segment_index=coalesce(?3,CASE WHEN ?2 IS NOT NULL AND ?2 IS NOT last_source_id THEN 0 ELSE last_segment_index END),
+ last_segment_index=coalesce(?3,CASE WHEN ?2 IS NOT NULL AND ?2 IS NOT last_source_id THEN coalesce((SELECT seq_index FROM episode_positions WHERE source_id=?2),0) ELSE last_segment_index END),
  last_source_id=coalesce(?2,last_source_id),settings_json=coalesce(?4,settings_json)
- WHERE id=1 AND (?2 IS NULL OR EXISTS(SELECT 1 FROM audio_sources WHERE id=?2))",
+ WHERE id=1 AND (?2 IS NULL OR EXISTS(SELECT 1 FROM audio_sources WHERE id=?2)) AND (?3 IS NULL OR EXISTS(SELECT 1 FROM audio_segments WHERE source_id=coalesce(?2,last_source_id) AND seq_index=?3))",
  rusqlite::params![p.last_tab,p.last_source_id,p.last_segment_index,p.settings_json])?!=1{return Err(rusqlite::Error::QueryReturnedNoRows)}
     Ok(())
 }
@@ -99,9 +113,11 @@ mod tests {
         c
     }
     #[test]
-    fn creates_six_tables() {
+    fn creates_practice_tables() {
         let c = fresh();
         for table in [
+            "shadow_takes",
+            "episode_positions",
             "schema_migrations",
             "app_state",
             "audio_sources",
@@ -177,5 +193,39 @@ mod tests {
     #[test]
     fn requires_audio_front() {
         assert!(fresh().execute("INSERT INTO anki_queue(origin,card_type,front_text,created_at) VALUES('shadowing','audio','Answer',CURRENT_TIMESTAMP)",[]).is_err());
+    }
+
+    #[test]
+    fn upgrade_preserves_each_episode_across_reopen() {
+        let path = std::env::temp_dir().join(format!(
+            "er-resume-{}-{}.sqlite",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let mut c = Connection::open(&path).unwrap();
+        c.execute_batch(MIGRATIONS[0]).unwrap();
+        c.execute_batch("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
+        INSERT INTO schema_migrations VALUES(1,CURRENT_TIMESTAMP);
+        INSERT INTO audio_sources(folder_path,file_path,title,indexed_at) VALUES('a','1','A','now'),('a','2','B','now');
+        INSERT INTO audio_segments(source_id,seq_index,start_ms,end_ms,created_at) VALUES(1,0,0,500,'now'),(1,1,500,900,'now'),(2,0,0,900,'now');
+        UPDATE app_state SET last_tab='shadowing',last_source_id=1,last_segment_index=1").unwrap();
+        migrate(&mut c).unwrap();
+        let select = |id| Patch {
+            last_source_id: Some(id),
+            ..Default::default()
+        };
+        update(&c, select(2)).unwrap();
+        assert_eq!(state(&c).unwrap()["segment"]["index"], 0);
+        drop(c);
+        let mut c = Connection::open(&path).unwrap();
+        migrate(&mut c).unwrap();
+        assert_eq!(state(&c).unwrap()["segment"]["source"], 2);
+        update(&c, select(1)).unwrap();
+        assert_eq!(state(&c).unwrap()["segment"]["index"], 1);
+        drop(c);
+        std::fs::remove_file(path).unwrap();
     }
 }

@@ -12,7 +12,7 @@
       </button>
     }
   </nav>
-  <span class="pill ml-auto">Anki: Offline</span>
+  <span class="pill ml-auto">Local queue</span>
   <button
     aria-label="Settings"
     title="Settings"
@@ -86,7 +86,12 @@
             </button>
             @if (library()) {
               @for (item of data().sources; track item.id) {
-                <button class="block break-all" (click)="open('shadowing', item.id)">
+                <button
+                  [disabled]="busy()"
+                  [attr.aria-current]="data().segment?.source === item.id ? 'true' : null"
+                  class="block break-all"
+                  (click)="open('shadowing', item.id)"
+                >
                   {{ item.title }}
                 </button>
               } @empty {
@@ -94,25 +99,152 @@
               }
             }
           </aside>
-          <section class="text-center">
-            @if (data().segment; as sentence) {
-              <small>{{ sentence.title }}</small>
-              @if (sentence.index !== null) {
-                <h2>Sentence {{ sentence.index + 1 }}</h2>
-                <p>{{ sentence.text || 'No text for this sentence.' }}</p>
-              } @else {
-                <h2>No sentences yet</h2>
-              }
-              <p>Playback is planned.</p>
-            } @else {
+          <div class="workspace">
+            <div class="toolbar">
               <small>Shadowing</small>
-              <h1>Your library is empty</h1>
-              <p>MP3 and WAV folder import is coming next.</p>
-            }
-          </section>
+              <button class="add" [disabled]="busy()" (click)="pick()">＋ Open episode</button>
+            </div>
+            <section class="text-center" [attr.aria-busy]="busy()">
+              @if (busy() && phase() === 'idle') {
+                <p role="status">Opening practice…</p>
+              }
+              @if (message()) {
+                <p role="alert">{{ message() }}</p>
+              }
+              @if (data().segment; as s) {
+                <small>{{ s.title }}</small>
+                @if (s.index !== null) {
+                  <h1 aria-live="polite">Sentence {{ s.index + 1 }} of {{ s.total }}</h1>
+                  <progress
+                    [value]="s.index + 1"
+                    [max]="s.total"
+                    aria-label="Sentence position"
+                  ></progress>
+                  <p class="timing">
+                    {{ time(s.start) }} – {{ time(s.end) }} ·
+                    {{ s.format === 'silence' ? 'Split by pauses' : s.format.toUpperCase() }}
+                  </p>
+                  <div class="box transcript">
+                    @if (s.text) {
+                      {{ textVisible() ? s.text : 'Listen first, then reveal the text.' }}
+                    } @else {
+                      <p>Listen and repeat aloud.</p>
+                    }
+                  </div>
+                  <div class="controls">
+                    <button [disabled]="busy() || s.index === 0" (click)="move(-1)">
+                      ← Previous
+                    </button>
+                    <button class="play" [disabled]="busy()" (click)="playing() ? stop() : play()">
+                      {{ playing() ? '■ Stop ' + listening() : '▶ Native' }}
+                    </button>
+                    <button [disabled]="busy() || s.index + 1 >= s.total" (click)="move(1)">
+                      Next →
+                    </button>
+                  </div>
+                  <div class="take">
+                    <div class="controls">
+                      @if (phase() === 'idle') {
+                        <button class="record" [disabled]="busy()" (click)="record()">
+                          ● {{ s.takeMs ? 'Record again' : 'Record' }}
+                        </button>
+                        <button [disabled]="busy() || !s.takeMs" (click)="play('me')">▶ Me</button>
+                        <button
+                          class="add"
+                          [disabled]="busy() || !s.takeMs"
+                          (click)="play('compare')"
+                        >
+                          Compare · Native → Me
+                        </button>
+                      } @else {
+                        <strong role="status" class="record">{{
+                          phase() === 'recording'
+                            ? '● Recording ' + time(seconds() * 1000) + ' / 0:30'
+                            : phase() === 'starting'
+                              ? 'Opening microphone…'
+                              : 'Finishing…'
+                        }}</strong>
+                        <button [disabled]="phase() !== 'recording'" (click)="finish(false)">
+                          Stop &amp; save
+                        </button>
+                        <button [disabled]="phase() === 'finishing'" (click)="finish(true)">
+                          Cancel
+                        </button>
+                      }
+                    </div>
+                    @if (phase() === 'idle') {
+                      @if (s.takeMs) {
+                        <div class="controls timing">
+                          @if (confirmDelete()) {
+                            Delete this recording?
+                            <button (click)="removeTake()">Delete</button>
+                            <button (click)="confirmDelete.set(false)">Keep</button>
+                          } @else {
+                            Saved locally · {{ s.takeMs / 1000 }} s · A new take replaces this one.
+                            <button (click)="confirmDelete.set(true)">Delete take</button>
+                          }
+                        </div>
+                      } @else {
+                        <p class="timing">
+                          Default microphone · Up to 30 seconds · Saved on this device
+                        </p>
+                      }
+                    } @else {
+                      <p class="timing">Esc or leaving this window cancels the recording.</p>
+                    }
+                  </div>
+                  @if (phase() === 'idle') {
+                    <div class="controls capture">
+                      @if (s.status === 'imported') {
+                        <small>Marked as imported in Anki</small>
+                      } @else {
+                        <input
+                          #note
+                          maxlength="240"
+                          aria-label="Note for the back of the card"
+                          placeholder="Optional note on the back"
+                          [value]="cardNote"
+                          (input)="editNote(note.value)"
+                          [disabled]="busy()"
+                          (keydown.enter)="saveCard()"
+                        />
+                        <button class="add" [disabled]="busy()" (click)="saveCard()">
+                          {{ s.cardId ? 'Update queued card' : '＋ Save to Anki' }}
+                        </button>
+                      }
+                    </div>
+                    @if (notice()) {
+                      <p role="status">{{ notice() }}</p>
+                    }
+                  }
+                  <div class="controls options">
+                    <button [attr.aria-pressed]="loop()" (click)="toggleLoop()">
+                      ↻ Loop {{ loop() ? 'on' : 'off' }}
+                    </button>
+                    @if (s.text) {
+                      <button (click)="textVisible.set(!textVisible())">
+                        {{ textVisible() ? 'Hide text' : 'Show text' }}
+                      </button>
+                    }
+                  </div>
+                } @else {
+                  <h2>No sentences yet</h2>
+                }
+              } @else {
+                <h1>Listen and repeat</h1>
+                <p>Open an MP3 or WAV episode from this computer.</p>
+                <div class="box">
+                  <h2>Have subtitles?</h2>
+                  <p>
+                    Keep Episode.mp3 and Episode.srt or Episode.vtt together in the same folder.
+                  </p>
+                  <p>Without subtitles, pauses will divide the audio into short clips.</p>
+                </div>
+              }
+            </section>
+          </div>
         </div>
         <div class="keys flex flex-wrap justify-center gap-4">
-          <span>Planned shortcuts</span>
           @for (key of keys; track key[0]) {
             <span
               ><kbd>{{ key[0] }}</kbd> {{ key[1] }}</span
@@ -133,21 +265,84 @@
       </section>
     }
     @case ('anki') {
-      <section>
-        <h1>Anki</h1>
-        <div class="box">
-          <h2>Anki is offline</h2>
-          <p>AnkiConnect localhost:8765 · Connection planned</p>
-          <p>Export CSV + Audio · Planned</p>
+      <section class="queue">
+        <small>Offline · Native audio only</small>
+        <h1>Anki queue</h1>
+        <div class="controls">
+          <button [attr.aria-pressed]="!imported()" (click)="stop(); imported.set(false)">
+            Pending ({{ data().pending }})
+          </button>
+          <button [attr.aria-pressed]="imported()" (click)="stop(); imported.set(true)">
+            Imported
+          </button>
+          <button class="play" [disabled]="busy() || !data().pending" (click)="exportCards()">
+            Export CSV + WAV
+          </button>
         </div>
-        <h2>Pending cards</h2>
-        @for (card of data().cards; track card.id) {
+        <details>
+          <summary>How to import into Anki</summary>
           <p>
-            Card {{ card.id }} ·
-            {{ card.origin === 'shadowing' ? 'Listen & repeat' : 'Speak & Fix' }}
+            Export to a private folder. Copy the WAV files inside media directly into your Anki
+            profile’s collection.media folder.
           </p>
+          <p>
+            Import cards.csv as Basic with HTML enabled. Map Front and Back. Match the first field
+            to update existing notes. Verify playback before marking cards imported here.
+          </p>
+          <p>
+            The front plays the speaker. Only the back contains text and your note. Your microphone
+            takes stay here.
+          </p>
+        </details>
+        @if (message()) {
+          <p role="alert">{{ message() }}</p>
+        }
+        @if (notice()) {
+          <p role="status">{{ notice() }}</p>
+        }
+        @if (busy()) {
+          <p role="status">Working…</p>
+        }
+        @for (card of queue; track card.id) {
+          <article class="row">
+            <h2>
+              {{ card.title || 'Card ' + card.id }}
+              @if (card.index !== null) {
+                · Sentence {{ card.index + 1 }}
+              }
+            </h2>
+            @if (card.audio) {
+              <div class="controls">
+                <button
+                  class="add"
+                  [disabled]="busy()"
+                  (click)="preview() === card.id ? stop() : play('native', card.id)"
+                >
+                  {{ preview() === card.id ? '■ Stop' : '▶ Listen & repeat' }}
+                </button>
+                <button [disabled]="busy()" (click)="markCard(card.id, !imported())">
+                  {{ imported() ? 'Return to pending' : 'Mark imported' }}
+                </button>
+              </div>
+              <details>
+                <summary>Show back</summary>
+                <p>{{ card.text || 'No transcript' }}</p>
+                @if (card.note) {
+                  <p>{{ card.note }}</p>
+                }
+              </details>
+            } @else {
+              <p>Audio unavailable. This earlier card is excluded from export.</p>
+            }
+          </article>
         } @empty {
-          <p>No cards waiting to sync.</p>
+          <p>
+            {{
+              imported()
+                ? 'No cards marked as imported.'
+                : 'No cards waiting. Press S in Shadowing to save a sentence.'
+            }}
+          </p>
         }
       </section>
     }
@@ -166,6 +361,10 @@
   }
 </main>
 <footer class="flex justify-between">
-  <span>Today: {{ minutes }}m practiced</span
+  <span
+    >Listening today: {{ time(data().todaySeconds * 1000) }}
+    @if (timeWarning()) {
+      · Time not saved
+    }</span
   ><span>Anki Queue: {{ data().pending }} {{ data().pending === 1 ? 'card' : 'cards' }}</span>
 </footer>
