@@ -1,5 +1,7 @@
 # EnglishRoad
 
+[Browse the ten phase guides and 100 improvement prompts](docs/engineering-kb/EnglishRoad/prompts/README.md)
+
 Offline English practice for Windows. The current checkout adds local episode practice. Shadowing includes recording and comparison. Offline Anki export is available. Automatic AnkiConnect delivery and AI speech review remain planned.
 
 ## Windows x64 alpha 2

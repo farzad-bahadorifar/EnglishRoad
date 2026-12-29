@@ -1,5 +1,7 @@
 # EnglishRoad - Project Hub
 
+Use the [phase prompts](prompts/README.md) to plan improvements. Begin the alpha 2 home trial with [step 04.01](prompts/04-release.md).
+
 ## Practice loop
 
 Resume or start → listen or speak → record and compare → repeat the natural version → save a card.
